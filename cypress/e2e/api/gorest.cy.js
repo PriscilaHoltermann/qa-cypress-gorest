@@ -215,4 +215,45 @@ it('deve remover um usuário e validar que ele não pode mais ser consultado', (
     })
 })
 
+it('deve impedir a criação de usuários com e-mail duplicado', () => {
+  const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
+
+  const userData = {
+    name: `QA Duplicate ${uniqueId}`,
+    email: `qa.duplicate.${uniqueId}@example.com`,
+    gender: 'female',
+    status: 'active',
+  }
+
+  let userId
+
+  cy.apiRequest('POST', 'users', {
+    body: userData,
+  })
+    .then((createResponse) => {
+      expect(createResponse.status).to.eq(201)
+      userId = createResponse.body.id
+
+      return cy.apiRequest('POST', 'users', {
+        body: userData,
+        failOnStatusCode: false,
+      })
+    })
+    .then((duplicateResponse) => {
+      expect(duplicateResponse.status).to.eq(422)
+      expect(duplicateResponse.body).to.be.an('array')
+
+      const emailError = duplicateResponse.body.find(
+        (error) => error.field === 'email'
+      )
+
+      expect(emailError).to.exist
+      expect(emailError.message).to.be.a('string').and.not.be.empty
+
+      return cy.apiRequest('DELETE', `users/${userId}`)
+    })
+    .its('status')
+    .should('eq', 204)
+})
+
 })

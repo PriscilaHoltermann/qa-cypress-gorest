@@ -21,4 +21,18 @@ describe('GoRest API - Usuários', () => {
       })
     })
   })
+
+  it('deve retornar erro ao autenticar com token inválido', () => {
+  cy.apiRequest('GET', 'users', {
+    headers: {
+      Authorization: 'Bearer token-invalido',
+    },
+    failOnStatusCode: false,
+  }).then((response) => {
+    expect(response.status).to.eq(401)
+    expect(response.body).to.have.property('message')
+    expect(response.body.message).to.be.a('string').and.not.be.empty
+  })
+})
+
 })

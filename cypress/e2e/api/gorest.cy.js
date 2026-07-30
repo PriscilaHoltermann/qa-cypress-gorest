@@ -180,4 +180,39 @@ it('deve encadear criação de usuário, post e consulta relacionada', () => {
     .should('eq', 204)
 })
 
+it('deve remover um usuário e validar que ele não pode mais ser consultado', () => {
+  const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
+
+  const userData = {
+    name: `QA Delete ${uniqueId}`,
+    email: `qa.delete.${uniqueId}@example.com`,
+    gender: 'female',
+    status: 'active',
+  }
+
+  cy.apiRequest('POST', 'users', {
+    body: userData,
+  })
+    .then((createResponse) => {
+      expect(createResponse.status).to.eq(201)
+
+      const userId = createResponse.body.id
+
+      return cy
+        .apiRequest('DELETE', `users/${userId}`)
+        .then((deleteResponse) => {
+          expect(deleteResponse.status).to.eq(204)
+
+          return cy.apiRequest('GET', `users/${userId}`, {
+            failOnStatusCode: false,
+          })
+        })
+    })
+    .then((getResponse) => {
+      expect(getResponse.status).to.eq(404)
+      expect(getResponse.body).to.have.property('message')
+      expect(getResponse.body.message).to.be.a('string').and.not.be.empty
+    })
+})
+
 })

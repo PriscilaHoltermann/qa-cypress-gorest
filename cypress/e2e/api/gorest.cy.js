@@ -256,4 +256,30 @@ it('deve impedir a criação de usuários com e-mail duplicado', () => {
     .should('eq', 204)
 })
 
+it('deve rejeitar a criação de usuário com nome obrigatório vazio', () => {
+  const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
+
+  const invalidUserData = {
+    name: '',
+    email: `qa.empty.${uniqueId}@example.com`,
+    gender: 'female',
+    status: 'active',
+  }
+
+  cy.apiRequest('POST', 'users', {
+    body: invalidUserData,
+    failOnStatusCode: false,
+  }).then((response) => {
+    expect(response.status).to.eq(422)
+    expect(response.body).to.be.an('array')
+
+    const nameError = response.body.find(
+      (error) => error.field === 'name'
+    )
+
+    expect(nameError).to.exist
+    expect(nameError.message).to.be.a('string').and.not.be.empty
+  })
+})
+
 })

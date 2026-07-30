@@ -196,7 +196,10 @@ qa-cypress-gorest/
 ├── cypress/
 │   ├── e2e/
 │   │   └── api/
-│   │       └── gorest.cy.js
+│   │       ├── authentication.cy.js
+│   │       ├── integrated-flow.cy.js
+│   │       ├── users-crud.cy.js
+│   │       └── users-query-validation.cy.js
 │   └── support/
 │       ├── commands.js
 │       └── e2e.js

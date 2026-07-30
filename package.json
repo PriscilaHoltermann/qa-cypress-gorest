@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-  "test": "cypress run --spec cypress/e2e/api/gorest.cy.js",
+  "test": "cypress run --spec \"cypress/e2e/api/*.cy.js\"",
   "cy:open": "cypress open",
   "cy:run": "cypress run"
 },

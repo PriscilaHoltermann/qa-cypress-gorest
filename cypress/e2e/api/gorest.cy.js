@@ -35,4 +35,25 @@ describe('GoRest API - Usuários', () => {
   })
 })
 
+it('deve criar um usuário com dados dinâmicos', () => {
+  const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
+
+  const userData = {
+    name: `QA User ${uniqueId}`,
+    email: `qa.${uniqueId}@example.com`,
+    gender: 'female',
+    status: 'active',
+  }
+
+  cy.apiRequest('POST', 'users', {
+    body: userData,
+  }).then((response) => {
+    expect(response.status).to.eq(201)
+    expect(response.body.id).to.be.a('number')
+    expect(response.body).to.include(userData)
+
+    return cy.apiRequest('DELETE', `users/${response.body.id}`)
+  }).its('status').should('eq', 204)
+})
+
 })

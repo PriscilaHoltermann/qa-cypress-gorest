@@ -100,4 +100,25 @@ it('deve consultar e atualizar parcialmente um usuário', () => {
   })
 })
 
+it('deve consultar usuários utilizando paginação e filtro', () => {
+  cy.apiRequest('GET', 'users', {
+    qs: {
+      page: 1,
+      per_page: 5,
+      status: 'active',
+    },
+  }).then((response) => {
+    expect(response.status).to.eq(200)
+    expect(response.body).to.be.an('array')
+    expect(response.body.length).to.be.at.most(5)
+
+    expect(response.headers['x-pagination-page']).to.eq('1')
+    expect(response.headers['x-pagination-limit']).to.eq('5')
+
+    response.body.forEach((user) => {
+      expect(user.status).to.eq('active')
+    })
+  })
+})
+
 })

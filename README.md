@@ -28,7 +28,7 @@ Construir uma suíte de testes de API robusta, reutilizável e de fácil manuten
 Clone o repositório:
 
 ```bash
-git clone URL_DO_REPOSITORIO
+git clone https://github.com/PriscilaHoltermann/qa-cypress-gorest.git
 ```
 
 Acesse a pasta do projeto:

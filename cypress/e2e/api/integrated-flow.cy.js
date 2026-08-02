@@ -1,4 +1,27 @@
 describe('GoRest API - Fluxos integrados', () => {
+    let createdUserId
+  let createdPostId
+
+  afterEach(() => {
+    const postId = createdPostId
+    const userId = createdUserId
+
+    createdPostId = undefined
+    createdUserId = undefined
+
+    if (postId) {
+      cy.apiRequest('DELETE', `posts/${postId}`, {
+        failOnStatusCode: false,
+      })
+    }
+
+    if (userId) {
+      cy.apiRequest('DELETE', `users/${userId}`, {
+        failOnStatusCode: false,
+      })
+    }
+  })
+
   it('deve encadear criação de usuário, post e consulta relacionada', () => {
     const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
 
@@ -23,6 +46,7 @@ describe('GoRest API - Fluxos integrados', () => {
       .then((userResponse) => {
         expect(userResponse.status).to.eq(201)
         userId = userResponse.body.id
+        createdUserId = userId
 
         return cy.apiRequest('POST', `users/${userId}/posts`, {
           body: postData,
@@ -34,6 +58,7 @@ describe('GoRest API - Fluxos integrados', () => {
         expect(postResponse.body).to.include(postData)
 
         postId = postResponse.body.id
+        createdPostId = postId
 
         return cy.apiRequest('GET', `users/${userId}/posts`)
       })

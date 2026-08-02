@@ -1,4 +1,19 @@
 describe('GoRest API - Consultas e validações de usuários', () => {
+    let createdUserId
+
+  afterEach(() => {
+    const userId = createdUserId
+    createdUserId = undefined
+
+    if (userId) {
+      cy.apiRequest('DELETE', `users/${userId}`, {
+        failOnStatusCode: false,
+      }).then((response) => {
+        expect([204, 404]).to.include(response.status)
+      })
+    }
+  })
+
   it('deve consultar usuários utilizando paginação e filtro', () => {
     cy.apiRequest('GET', 'users', {
       qs: {
@@ -8,7 +23,7 @@ describe('GoRest API - Consultas e validações de usuários', () => {
       },
     }).then((response) => {
       expect(response.status).to.eq(200)
-      expect(response.body).to.be.an('array')
+      expect(response.body).to.be.an('array').and.not.be.empty
       expect(response.body.length).to.be.at.most(5)
 
       expect(response.headers['x-pagination-page']).to.eq('1')
@@ -21,45 +36,41 @@ describe('GoRest API - Consultas e validações de usuários', () => {
   })
 
   it('deve impedir a criação de usuários com e-mail duplicado', () => {
-    const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
+  const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
 
-    const userData = {
-      name: `QA Duplicate ${uniqueId}`,
-      email: `qa.duplicate.${uniqueId}@example.com`,
-      gender: 'female',
-      status: 'active',
-    }
+  const userData = {
+    name: `QA Duplicate ${uniqueId}`,
+    email: `qa.duplicate.${uniqueId}@example.com`,
+    gender: 'female',
+    status: 'active',
+  }
 
-    let userId
-
-    cy.apiRequest('POST', 'users', {
-      body: userData,
-    })
-      .then((createResponse) => {
-        expect(createResponse.status).to.eq(201)
-        userId = createResponse.body.id
-
-        return cy.apiRequest('POST', 'users', {
-          body: userData,
-          failOnStatusCode: false,
-        })
-      })
-      .then((duplicateResponse) => {
-        expect(duplicateResponse.status).to.eq(422)
-        expect(duplicateResponse.body).to.be.an('array')
-
-        const emailError = duplicateResponse.body.find(
-          (error) => error.field === 'email'
-        )
-
-        expect(emailError).to.exist
-        expect(emailError.message).to.be.a('string').and.not.be.empty
-
-        return cy.apiRequest('DELETE', `users/${userId}`)
-      })
-      .its('status')
-      .should('eq', 204)
+  cy.apiRequest('POST', 'users', {
+    body: userData,
   })
+    .then((createResponse) => {
+      createdUserId = createResponse.body.id
+
+      expect(createResponse.status).to.eq(201)
+      expect(createdUserId).to.be.a('number')
+
+      return cy.apiRequest('POST', 'users', {
+        body: userData,
+        failOnStatusCode: false,
+      })
+    })
+    .then((duplicateResponse) => {
+      expect(duplicateResponse.status).to.eq(422)
+      expect(duplicateResponse.body).to.be.an('array')
+
+      const emailError = duplicateResponse.body.find(
+        (error) => error.field === 'email'
+      )
+
+      expect(emailError).to.exist
+      expect(emailError.message).to.be.a('string').and.not.be.empty
+    })
+})
 
   it('deve rejeitar a criação de usuário com nome obrigatório vazio', () => {
     const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`

@@ -2,7 +2,7 @@
 
 Projeto de automação de testes desenvolvido para validar os principais comportamentos da API pública GoRest utilizando Cypress e JavaScript.
 
-A solução cobre autenticação, operações CRUD, paginação, filtros, validações de negócio, encadeamento de requisições e geração automática de evidências em relatório HTML.
+A solução cobre autenticação em operações protegidas, operações CRUD, paginação, filtros, validações de negócio, encadeamento de requisições, limpeza defensiva de dados e geração automática de evidências em relatório HTML.
 
 ## Objetivo
 
@@ -19,7 +19,8 @@ Construir uma suíte de testes de API robusta, reutilizável e de fácil manuten
 
 ## Pré-requisitos
 
-- Node.js e npm instalados
+- Node.js 22 ou superior
+- npm
 - Token de acesso válido da GoRest
 - Git instalado para clonagem e versionamento
 
@@ -75,6 +76,8 @@ O arquivo `cypress.env.json` contém o token real e está protegido pelo `.gitig
 
 Somente o arquivo seguro `cypress.env.example.json` é mantido no repositório como modelo de configuração.
 
+Caso o token não esteja configurado, o comando customizado interrompe a execução antes da requisição e apresenta uma mensagem objetiva sobre a configuração ausente.
+
 ## Execução
 
 ### Executar a suíte principal
@@ -123,8 +126,8 @@ O relatório apresenta:
 
 ## Cenários automatizados
 
-1. Autenticação válida e consulta de usuários
-2. Autenticação com token inválido
+1. Autenticação com token válido em operação protegida
+2. Rejeição de operação protegida com token inválido
 3. Criação de usuário com dados dinâmicos
 4. Consulta e atualização parcial de usuário
 5. Paginação e filtro por status
@@ -139,11 +142,11 @@ Os testes foram separados por responsabilidade para reduzir acoplamento e facili
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `authentication.cy.js` | Autenticação válida e inválida |
+| `authentication.cy.js` | Autenticação válida e inválida em operações protegidas |
 | `users-crud.cy.js` | Criação, consulta, atualização e remoção de usuários |
 | `users-query-validation.cy.js` | Paginação, filtros e validações de negócio |
 | `integrated-flow.cy.js` | Encadeamento de requisições entre usuários e posts |
-| `commands.js` | Centralização das chamadas HTTP reutilizáveis |
+| `commands.js` | Centralização das chamadas HTTP e validação da configuração do token |
 | `cypress.config.js` | Configuração da API, execução e geração de relatórios |
 
 Essa organização permite que novos cenários sejam adicionados sem concentrar todas as responsabilidades em um único arquivo.
@@ -156,12 +159,14 @@ A suíte foi desenvolvida considerando os seguintes princípios:
 - independência entre as especificações;
 - ausência de dependência de IDs ou registros públicos fixos;
 - captura dos identificadores retornados pela própria API;
-- remoção dos registros criados durante os testes;
+- cleanup defensivo dos registros criados, inclusive após falhas intermediárias;
 - validação dos códigos HTTP esperados;
 - validação dos campos essenciais das respostas;
+- prevenção de falso positivo em consultas paginadas;
 - cenários positivos, negativos e integrados;
 - tratamento controlado de respostas de erro;
 - centralização das chamadas recorrentes;
+- validação antecipada da configuração do token;
 - proteção de tokens e arquivos de ambiente;
 - geração automática de evidências.
 
@@ -183,7 +188,9 @@ O comando é responsável por configurar:
 - headers;
 - query parameters;
 - corpo da requisição;
-- controle de falha por status HTTP.
+- controle de falha por status HTTP;
+- validação da presença do token antes da requisição;
+- sobrescrita controlada do header de autorização em cenários negativos.
 
 Essa abstração reduz duplicidade e mantém os testes concentrados no comportamento esperado, sem esconder as validações específicas de cada cenário.
 
@@ -199,16 +206,41 @@ qa.1753912345678-4821@example.com
 
 Essa estratégia evita colisões entre execuções locais, repetidas ou consecutivas.
 
-## Limpeza de dados
+## Limpeza defensiva de dados
 
-Os cenários que criam registros também removem os respectivos dados ao final do fluxo.
+Os identificadores dos recursos criados são armazenados durante os testes e utilizados em hooks `afterEach`.
 
-Essa abordagem evita:
+Com isso, a suíte tenta remover os dados mesmo quando uma validação falha depois da criação do recurso.
+
+O cleanup considera respostas:
+
+- `204`, quando o recurso é removido pelo hook;
+- `404`, quando o próprio cenário já realizou a exclusão.
+
+Nos fluxos integrados, a ordem de limpeza respeita o relacionamento entre os recursos:
+
+1. remoção do post;
+2. remoção do usuário relacionado.
+
+Essa abordagem reduz:
 
 - acúmulo desnecessário de massa;
 - interferência entre execuções;
 - dependência de dados previamente existentes;
 - falsos resultados provocados por registros antigos.
+
+## Paginação e prevenção de falso positivo
+
+O cenário de paginação valida:
+
+- status HTTP `200`;
+- retorno no formato de array;
+- presença de ao menos um registro;
+- limite máximo de cinco usuários;
+- cabeçalhos correspondentes à página e ao limite informados;
+- status `active` em todos os registros retornados.
+
+A validação de lista não vazia impede que o cenário seja aprovado sem comprovar efetivamente o funcionamento do filtro.
 
 ## Tratamento de cenários negativos
 
@@ -229,21 +261,24 @@ A automação foi implementada diretamente no Cypress para evitar dependências 
 Os nove cenários também estão documentados em formato BDD para facilitar compreensão, comunicação e rastreabilidade entre comportamento esperado e teste automatizado.
 
 ```gherkin
-Cenário: Autenticar e consultar a lista de usuários
+Cenário: Autenticar com token válido em uma operação protegida
   Dado que possuo um token de autenticação válido
-  Quando envio uma requisição para consultar os usuários
-  Então a API deve retornar o status 200
-  E deve retornar uma lista de usuários
-  E cada usuário deve possuir os campos essenciais
-  E a resposta deve apresentar informações de paginação
+  E preparo dados únicos para um novo usuário
+  Quando envio uma requisição protegida para criar o usuário
+  Então a API deve retornar o status 201
+  E deve retornar um identificador numérico
+  E os dados retornados devem corresponder aos dados enviados
+  E o usuário criado deve ser removido pelo cleanup
 ```
 
 ```gherkin
-Cenário: Rejeitar uma autenticação com token inválido
+Cenário: Rejeitar uma operação protegida com token inválido
   Dado que informo um token de autenticação inválido
-  Quando envio uma requisição para consultar os usuários
+  E preparo dados únicos para um novo usuário
+  Quando envio uma requisição protegida para criar o usuário
   Então a API deve retornar o status 401
-  E deve apresentar uma mensagem informando a falha de autenticação
+  E deve apresentar uma mensagem de falha de autenticação
+  E nenhum usuário deve ser criado
 ```
 
 ```gherkin
@@ -253,7 +288,7 @@ Cenário: Criar usuário com dados dinâmicos
   Quando envio a requisição de criação
   Então a API deve retornar o status 201
   E os dados retornados devem corresponder aos dados enviados
-  E o usuário criado deve ser removido ao final do teste
+  E o usuário criado deve ser removido pelo cleanup
 ```
 
 ```gherkin
@@ -265,7 +300,7 @@ Cenário: Consultar e atualizar parcialmente um usuário
   Então a API deve retornar o status 200
   E deve atualizar o status informado
   E deve preservar os demais dados do usuário
-  E o usuário criado deve ser removido ao final do teste
+  E o usuário criado deve ser removido pelo cleanup
 ```
 
 ```gherkin
@@ -275,6 +310,7 @@ Cenário: Consultar usuários utilizando paginação e filtro
   E limito o resultado a cinco registros
   E aplico o filtro de status ativo
   Então a API deve retornar o status 200
+  E deve retornar uma lista não vazia
   E deve retornar no máximo cinco usuários
   E todos os usuários retornados devem possuir status ativo
   E os cabeçalhos devem corresponder à página e ao limite informados
@@ -288,7 +324,7 @@ Cenário: Encadear a criação de usuário e post
   Quando consulto os posts associados ao usuário
   Então o post criado deve estar presente na resposta
   E o post deve manter o título e o conteúdo enviados
-  E os registros criados devem ser removidos ao final do teste
+  E os registros criados devem ser removidos pelo cleanup
 ```
 
 ```gherkin
@@ -297,6 +333,7 @@ Cenário: Remover usuário e validar a exclusão
   Quando envio a requisição de exclusão
   Então a API deve retornar o status 204
   E uma nova consulta ao usuário deve retornar o status 404
+  E o cleanup deve aceitar que o recurso já foi removido
 ```
 
 ```gherkin
@@ -305,6 +342,7 @@ Cenário: Impedir a criação com e-mail duplicado
   Quando tento criar outro usuário com o mesmo e-mail
   Então a API deve retornar o status 422
   E deve informar uma falha de validação no campo de e-mail
+  E o usuário criado para o teste deve ser removido pelo cleanup
 ```
 
 ```gherkin
@@ -341,6 +379,14 @@ qa-cypress-gorest/
 └── README.md
 ```
 
+## Integração contínua
+
+O projeto possui um workflow de integração contínua configurado no GitHub Actions:
+
+```text
+.github/workflows/api-tests.yml
+```
+
 ## Evidências
 
 A execução completa da suíte apresenta:
@@ -372,13 +418,20 @@ O projeto adota as seguintes medidas:
 - arquivo de exemplo sem credenciais reais;
 - ausência de secrets hardcoded;
 - proteção de arquivos `.env`, chaves e certificados;
-- ausência de token nos cenários automatizados;
+- validação antecipada quando o token não está configurado;
 - utilização de token inválido fictício no teste negativo;
-- revisão das evidências antes do versionamento.
+- revisão das evidências antes do versionamento;
+- verificação de que o token real não está presente no relatório publicado.
 
 Nenhum token, segredo, credencial ou dado sensível deve ser inserido diretamente no código, no README, nos commits ou nas evidências publicadas.
 
 ## Decisões técnicas
+
+### Autenticação validada em operação protegida
+
+A autenticação positiva é comprovada por uma operação de escrita que exige autorização, em vez de depender de uma consulta pública que poderia retornar sucesso mesmo sem autenticação.
+
+O cenário negativo utiliza a mesma categoria de operação com um token fictício e valida o retorno `401`.
 
 ### Cypress sem Cucumber
 
@@ -389,6 +442,10 @@ A linguagem Gherkin foi utilizada no README como documentação de negócio e me
 ### Separação por domínio
 
 Os cenários foram organizados em arquivos distintos de acordo com sua responsabilidade. Essa estrutura reduz acoplamento, melhora legibilidade e permite crescimento gradual da suíte.
+
+### Cleanup defensivo
+
+A remoção dos recursos não depende exclusivamente de o cenário chegar ao último comando. Hooks `afterEach` utilizam os identificadores capturados para tentar limpar os dados mesmo após falhas intermediárias.
 
 ### Validações essenciais
 

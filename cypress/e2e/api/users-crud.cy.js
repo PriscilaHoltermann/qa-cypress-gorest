@@ -1,4 +1,19 @@
 describe('GoRest API - CRUD de usuários', () => {
+  let createdUserId
+
+  afterEach(() => {
+    const userId = createdUserId
+    createdUserId = undefined
+
+    if (userId) {
+      cy.apiRequest('DELETE', `users/${userId}`, {
+        failOnStatusCode: false,
+      }).then((response) => {
+        expect([204, 404]).to.include(response.status)
+      })
+    }
+  })
+
   it('deve criar um usuário com dados dinâmicos', () => {
     const uniqueId = `${Date.now()}-${Cypress._.random(1000, 9999)}`
 
@@ -12,12 +27,12 @@ describe('GoRest API - CRUD de usuários', () => {
     cy.apiRequest('POST', 'users', {
       body: userData,
     }).then((response) => {
+      createdUserId = response.body.id
+
       expect(response.status).to.eq(201)
       expect(response.body.id).to.be.a('number')
       expect(response.body).to.include(userData)
-
-      return cy.apiRequest('DELETE', `users/${response.body.id}`)
-    }).its('status').should('eq', 204)
+    })
   })
 
   it('deve consultar e atualizar parcialmente um usuário', () => {
@@ -32,36 +47,37 @@ describe('GoRest API - CRUD de usuários', () => {
 
     cy.apiRequest('POST', 'users', {
       body: userData,
-    }).then((createResponse) => {
-      expect(createResponse.status).to.eq(201)
+    })
+      .then((createResponse) => {
+        createdUserId = createResponse.body.id
 
-      const userId = createResponse.body.id
+        expect(createResponse.status).to.eq(201)
+        expect(createdUserId).to.be.a('number')
 
-      cy.apiRequest('GET', `users/${userId}`).then((getResponse) => {
+        return cy.apiRequest('GET', `users/${createdUserId}`)
+      })
+      .then((getResponse) => {
         expect(getResponse.status).to.eq(200)
         expect(getResponse.body).to.include(userData)
-      })
 
-      cy.apiRequest('PATCH', `users/${userId}`, {
-        body: {
-          status: 'inactive',
-        },
-      }).then((patchResponse) => {
+        return cy.apiRequest('PATCH', `users/${createdUserId}`, {
+          body: {
+            status: 'inactive',
+          },
+        })
+      })
+      .then((patchResponse) => {
         expect(patchResponse.status).to.eq(200)
         expect(patchResponse.body.status).to.eq('inactive')
-      })
 
-      cy.apiRequest('GET', `users/${userId}`).then((updatedResponse) => {
+        return cy.apiRequest('GET', `users/${createdUserId}`)
+      })
+      .then((updatedResponse) => {
         expect(updatedResponse.status).to.eq(200)
         expect(updatedResponse.body.status).to.eq('inactive')
         expect(updatedResponse.body.name).to.eq(userData.name)
         expect(updatedResponse.body.email).to.eq(userData.email)
       })
-
-      cy.apiRequest('DELETE', `users/${userId}`)
-        .its('status')
-        .should('eq', 204)
-    })
   })
 
   it('deve remover um usuário e validar que ele não pode mais ser consultado', () => {
@@ -78,19 +94,19 @@ describe('GoRest API - CRUD de usuários', () => {
       body: userData,
     })
       .then((createResponse) => {
+        createdUserId = createResponse.body.id
+
         expect(createResponse.status).to.eq(201)
+        expect(createdUserId).to.be.a('number')
 
-        const userId = createResponse.body.id
+        return cy.apiRequest('DELETE', `users/${createdUserId}`)
+      })
+      .then((deleteResponse) => {
+        expect(deleteResponse.status).to.eq(204)
 
-        return cy
-          .apiRequest('DELETE', `users/${userId}`)
-          .then((deleteResponse) => {
-            expect(deleteResponse.status).to.eq(204)
-
-            return cy.apiRequest('GET', `users/${userId}`, {
-              failOnStatusCode: false,
-            })
-          })
+        return cy.apiRequest('GET', `users/${createdUserId}`, {
+          failOnStatusCode: false,
+        })
       })
       .then((getResponse) => {
         expect(getResponse.status).to.eq(404)
